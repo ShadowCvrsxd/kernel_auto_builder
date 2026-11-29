@@ -19,39 +19,51 @@ jobs:
     container: ghcr.io/tedomi2705/kernel_builder_image:latest
 
     steps:
-      - name: 📂 Checkout builder's sourcecode and get files
+      - name: Checkout builder's sourcecode and get files
         uses: actions/checkout@v4
- 
-      - name: ⚡ Checkout kernel's sourcecode and clone submodules
+
+      - name: Checkout kernel's sourcecode and clone submodules
         run: |
           git clone --depth=1 https://github.com/Evolution-x-devices/kernel_xiaomi_sm6250/ kernel_xiaomi_sm6250 -b vic
 
-      - name: Pin KernelSU-Next to v3.4.2
+      - name: Pin KernelSU-Next to legacy branch
         run: |
           cd kernel_xiaomi_sm6250
           rm -rf KernelSU-Next
-          git clone --depth=1 --branch v3.4.2 https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
+          git clone --depth=1 --branch legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
+
+      - name: Add KernelSU-Next manual reboot hook
+        run: |
+          cd kernel_xiaomi_sm6250
+          if grep -q ksu_handle_sys_reboot kernel/reboot.c; then exit 0; fi
+          sed -i '/^SYSCALL_DEFINE4(reboot,/i\
+          #ifdef CONFIG_KSU\
+          extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user **arg);\
+          #endif\
+          ' kernel/reboot.c
+          sed -i '/^SYSCALL_DEFINE4(reboot,/,/^{/ s/^{/{\
+          #ifdef CONFIG_KSU\
+          \	ksu_handle_sys_reboot(magic1, magic2, cmd, \&arg);\
+          #endif/' kernel/reboot.c
+          grep -q 'ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);' kernel/reboot.c
 
       - name: Patch kernelsu.config
         run: |
           sed -i '/CONFIG_KSU_SUSFS/d' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_KPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_KRETPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KRETPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_HAVE_KPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_HAVE_KRETPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KRETPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Kurayami"/' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_MANUAL_HOOK=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_MANUAL_HOOK=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
+          sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Miatoll"/' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
 
-      - name: 📅 Export date of build
+      - name: Export date of build
         run: |
           echo "DATE=$(date +%d%m%Y)" >> $GITHUB_ENV
 
-      - name: 📥 Clone AnyKernel3
+      - name: Clone AnyKernel3
         run: |
           cd kernel_xiaomi_sm6250
           git clone -b miatoll --depth=1 https://github.com/Oneloutre/AnyKernel3.git anykernel
           rm -rf anykernel/.git
 
-      - name: 🔍 Device's codename and kernel's version
+      - name: Device's codename and kernel's version
         run: |
           cd kernel_xiaomi_sm6250
           DEVICE_CODENAME=miatoll
@@ -63,16 +75,16 @@ jobs:
           echo "DEVICE_CODENAME=$DEVICE_CODENAME" >> $GITHUB_ENV
           echo "KERNEL_VERSION=$KERNEL_VERSION" >> $GITHUB_ENV
 
-      - name: 🚀 Enable ccache to speed the build up
+      - name: Enable ccache to speed the build up
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           max-size: 7G
 
-      - name: 🛠️ Build the kramel
+      - name: Build the kernel
         run: |
           ./build.sh miatoll
 
-      - name: 🚀 Copy the compiled kernel to AnyKernel3 then create the zip
+      - name: Copy the compiled kernel to AnyKernel3 then create the zip
         run: |
           cd kernel_xiaomi_sm6250
           ZIP_NAME="Kernel-Caelum-${DEVICE_CODENAME}-${KERNEL_VERSION}-$(date +%d%m%Y).zip"
@@ -85,7 +97,7 @@ jobs:
 
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
 
-      - name: 🤌 Copy zip file to get 2 different zip files
+      - name: Copy zip file to get 2 different zip files
         run: |
 
           ZIP_ALTERNATIVE="KernelSU-Next-Caelum-${DEVICE_CODENAME}-latest.zip"
@@ -93,8 +105,8 @@ jobs:
 
           echo "Copied ${ZIP_NAME} as $ZIP_ALTERNATIVE"
           echo "ZIP_ALTERNATIVE=$ZIP_ALTERNATIVE" >> $GITHUB_ENV
-          
-      - name: 📤 Publish github release
+
+      - name: Publish github release
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.ZIP_ALTERNATIVE }}
@@ -102,7 +114,7 @@ jobs:
           draft: false
           prerelease: false
 
-      - name: 📤 Publish with tag associated to the kernel and the date
+      - name: Publish with tag associated to the kernel and the date
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.ZIP_NAME }}
@@ -115,10 +127,10 @@ jobs:
     needs: build
     steps:
 
-      - name: 📂 Checkout builder's sourcecode and get files
+      - name: Checkout builder's sourcecode and get files
         uses: actions/checkout@v4
 
-      - name: 🚀 Notify people on Discord
+      - name: Notify people on Discord
         env:
           DEVICE_CODENAME: miatoll
           KERNEL_VERSION: 4.14.336
