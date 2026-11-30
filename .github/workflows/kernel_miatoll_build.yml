@@ -47,10 +47,10 @@ jobs:
           #endif/' kernel/reboot.c
           grep -q 'ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);' kernel/reboot.c
 
-      - name: Remove legacy devpts hook not provided by KernelSU-Next
+      - name: Provide devpts hook stub for KernelSU-Next
         run: |
           cd kernel_xiaomi_sm6250
-          sed -i '/ksu_handle_devpts/d' fs/devpts/inode.c
+          printf '\n#ifdef CONFIG_KSU\nint ksu_handle_devpts(struct inode *inode) { return 0; }\n#endif\n' >> fs/devpts/inode.c
 
       - name: Patch kernelsu.config
         run: |
