@@ -56,7 +56,7 @@ jobs:
         run: |
           sed -i '/CONFIG_KSU_SUSFS/d' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_KSU_MANUAL_HOOK=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_MANUAL_HOOK=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Miatoll"/' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
+          sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Kurayami"/' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
 
       - name: Export date of build
         run: |
