@@ -8,13 +8,12 @@ python3 << 'PYEOF'
 with open('kernel/reboot.c', 'r') as f:
     content = f.read()
 
-# First, add the include if not present
-if '#include "supercall/supercall.h"' not in content:
-    # Add after the existing includes
+# First, add the include if not present - path relative to kernel/ is ../drivers/kernelsu/kernel/supercall/supercall.h
+if '#include "../drivers/kernelsu/kernel/supercall/supercall.h"' not in content:
     import re
     content = re.sub(
         r'(#include <linux/reboot\.h>)',
-        r'\1\n#include "supercall/supercall.h"',
+        r'\1\n#include "../drivers/kernelsu/kernel/supercall/supercall.h"',
         content
     )
 
