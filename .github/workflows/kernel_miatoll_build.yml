@@ -35,19 +35,22 @@ jobs:
           cd kernel_xiaomi_sm6250
           rm -rf KernelSU-Next
           git clone --depth=1 --branch sixteen-ksun-susfs https://github.com/GuitarHeroStyles/KernelSU-Next.git KernelSU-Next
-          # Download SUSFS v2.4.0 patch for 4.14
           curl -fsSL --max-time 120 \
             "https://raw.githubusercontent.com/JackA1ltman/NonGKI_Kernel_Build_2nd/bbe032eb06c50d24a9207bf2ece5e25cf2460bd0/Patches/Patch/susfs_patch_to_4.14.patch" \
             -o /tmp/susfs_patch_to_4.14.patch
-          # Apply SUSFS patch BEFORE linking KSU (so susfs.c, susfs.h, etc. exist)
           patch -p1 --fuzz=3 < /tmp/susfs_patch_to_4.14.patch
 
       - name: 🔧 Fix SUSFS patch - add missing susfs_def.h include in fs/stat.c
         run: |
           cd kernel_xiaomi_sm6250
-          # The SUSFS patch uses STATX_SUS_KSTAT but doesn't include susfs_def.h in fs/stat.c
-          # Add the include after existing includes, before the CONFIG_KSU_SUSFS_SUS_KSTAT guard
           sed -i '/^#include <asm\/unistd.h>/a #ifdef CONFIG_KSU_SUSFS\n#include <linux/susfs_def.h>\n#endif' fs/stat.c
+
+      - name: 🔧 Add manual hook to kernel/reboot.c (required for CONFIG_KSU_MANUAL_HOOK)
+        run: |
+          cd kernel_xiaomi_sm6250
+          # Write patch file using printf to avoid heredoc issues
+          printf "%s\n" "--- a/kernel/reboot.c" "+++ b/kernel/reboot.c" "@@ -190,6 +190,17 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd," "	mutex_lock(&reboot_mutex);" "" "#ifdef CONFIG_KSU_MANUAL_HOOK" "	{" "		void __user **karg = (void __user **)&arg;" "		int ret = ksu_handle_sys_reboot(magic1, magic2, cmd, karg);" "		if (ret != -ENOENT) {" "			mutex_unlock(&reboot_mutex);" "			return ret;" "		}" "	}" "#endif" "" "	switch (cmd) {" > /tmp/manual_hook.patch
+          patch -p1 < /tmp/manual_hook.patch
 
       - name: 🔗 Link KernelSU-Next into kernel tree
         run: |
@@ -59,12 +62,10 @@ jobs:
       - name: 🛠️ Patch kernelsu.config
         run: |
           cd kernel_xiaomi_sm6250
-          # Ensure KPROBES for kprobes hook fallback (not used on 4.14 but kept for compat)
           grep -q '^CONFIG_KPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_KRETPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KRETPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_HAVE_KPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_HAVE_KRETPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KRETPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
-          # SUSFS flags (from JackA1ltman patch-susfs action)
           grep -q '^CONFIG_KSU_SUSFS=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_KSU_SUSFS_SUS_PATH=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_PATH=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_KSU_SUSFS_SUS_MOUNT=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_MOUNT=y' >> arch/arm64/configs/vendor/kernelsu.config
@@ -76,11 +77,8 @@ jobs:
           grep -q '^CONFIG_KSU_SUSFS_OPEN_REDIRECT=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_OPEN_REDIRECT=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_KSU_SUSFS_SUS_MAP=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_MAP=y' >> arch/arm64/configs/vendor/kernelsu.config
           grep -q '^CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y' >> arch/arm64/configs/vendor/kernelsu.config
-          # Thread info in task (required by SUSFS)
           grep -q '^CONFIG_THREAD_INFO_IN_TASK=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_THREAD_INFO_IN_TASK=y' >> arch/arm64/configs/vendor/kernelsu.config
-          # Manual hooks
           grep -q '^CONFIG_KSU_MANUAL_HOOK=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_MANUAL_HOOK=y' >> arch/arm64/configs/vendor/kernelsu.config
-          # Local version - ASCII only
           sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Kurayami"/' arch/arm64/configs/vendor/kernelsu.config
 
       - name: 📅 Export date of build
@@ -98,10 +96,8 @@ jobs:
           cd kernel_xiaomi_sm6250
           DEVICE_CODENAME=miatoll
           KERNEL_VERSION=$(make kernelversion)
-
           echo "Device Codename: $DEVICE_CODENAME"
           echo "Kernel Version: $KERNEL_VERSION"
-
           echo "DEVICE_CODENAME=$DEVICE_CODENAME" >> $GITHUB_ENV
           echo "KERNEL_VERSION=$KERNEL_VERSION" >> $GITHUB_ENV
 
@@ -112,7 +108,6 @@ jobs:
 
       - name: 🛠️ Copy build script and build the kernel
         run: |
-          # build.sh is in the builder repo root, copy to kernel tree
           cp /__w/kernel_auto_builder/kernel_auto_builder/build.sh kernel_xiaomi_sm6250/build.sh
           cd kernel_xiaomi_sm6250
           ./build.sh miatoll
@@ -121,21 +116,16 @@ jobs:
         run: |
           cd kernel_xiaomi_sm6250
           ZIP_NAME="Kernel-Caelum-${DEVICE_CODENAME}-${KERNEL_VERSION}-$(date +%d%m%Y).zip"
-
           cp out/arch/arm64/boot/Image.gz anykernel/
           cp out/arch/arm64/boot/dtbo.img anykernel/
-
           cd anykernel && zip -r9 $ZIP_NAME ./*
           mv $ZIP_NAME ../../
-
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
 
       - name: 🤌 Copy zip file to get 2 different zip files
         run: |
-
           ZIP_ALTERNATIVE="KernelSU-Next-Caelum-${DEVICE_CODENAME}-latest.zip"
           cp ${ZIP_NAME} $ZIP_ALTERNATIVE
-
           echo "Copied ${ZIP_NAME} as $ZIP_ALTERNATIVE"
           echo "ZIP_ALTERNATIVE=$ZIP_ALTERNATIVE" >> $GITHUB_ENV
           
@@ -159,10 +149,8 @@ jobs:
     runs-on: ubuntu-22.04
     needs: build
     steps:
-
       - name: 📂 Checkout builder's sourcecode and get files
         uses: actions/checkout@v4
-
       - name: 🚀 Notify people on Discord
         env:
           DEVICE_CODENAME: miatoll
