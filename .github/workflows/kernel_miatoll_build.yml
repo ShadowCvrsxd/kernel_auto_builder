@@ -42,16 +42,12 @@ jobs:
           # Apply SUSFS patch BEFORE linking KSU (so susfs.c, susfs.h, etc. exist)
           patch -p1 --fuzz=3 < /tmp/susfs_patch_to_4.14.patch
 
-      - name: 🔧 Fix SUSFS patch: add missing include to fs/stat.c
+      - name: 🔧 Fix SUSFS patch - add missing susfs_def.h include in fs/stat.c
         run: |
           cd kernel_xiaomi_sm6250
           # The SUSFS patch uses STATX_SUS_KSTAT but doesn't include susfs_def.h in fs/stat.c
           # Add the include after existing includes, before the CONFIG_KSU_SUSFS_SUS_KSTAT guard
-          sed -i '/^#include <asm\/unistd.h>/a\
-\
-#ifdef CONFIG_KSU_SUSFS\
-#include <linux/susfs_def.h>\
-#endif' fs/stat.c
+          sed -i '/^#include <asm\/unistd.h>/a #ifdef CONFIG_KSU_SUSFS\n#include <linux/susfs_def.h>\n#endif' fs/stat.c
 
       - name: 🔗 Link KernelSU-Next into kernel tree
         run: |
