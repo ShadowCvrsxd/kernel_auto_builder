@@ -8,19 +8,13 @@ python3 << 'PYEOF'
 with open('kernel/reboot.c', 'r') as f:
     content = f.read()
 
-# First, add the include if not present - path relative to kernel/ is ../drivers/kernelsu/kernel/supercall/supercall.h
-if '#include "../drivers/kernelsu/kernel/supercall/supercall.h"' not in content:
-    import re
-    content = re.sub(
-        r'(#include <linux/reboot\.h>)',
-        r'\1\n#include "../drivers/kernelsu/kernel/supercall/supercall.h"',
-        content
-    )
-
+# Forward-declare the function inline - no fragile include path needed.
 hook_code = '''
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
 {
+    extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
+                                     void __user **arg);
     void __user **karg = (void __user **)&arg;
     int ret = ksu_handle_sys_reboot(magic1, magic2, cmd, karg);
     if (ret != -ENOENT) {
