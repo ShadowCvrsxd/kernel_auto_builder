@@ -144,17 +144,3 @@ jobs:
           draft: false
           prerelease: false
 
-  notification:
-    runs-on: ubuntu-22.04
-    needs: build
-    steps:
-      - name: 📂 Checkout builder's sourcecode and get files
-        uses: actions/checkout@v4
-      - name: 🚀 Notify people on Discord
-        env:
-          DEVICE_CODENAME: miatoll
-          KERNEL_VERSION: 4.14.336
-          WEBHOOK: ${{ secrets.WEBHOOK }}
-          NAME: Kernel-Caelum-miatoll-4.14.336.zip
-        run: |
-          python3 .github/webhook.py
