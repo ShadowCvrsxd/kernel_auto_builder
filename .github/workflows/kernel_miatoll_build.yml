@@ -21,25 +21,56 @@ jobs:
     steps:
       - name: 📂 Checkout builder's sourcecode and get files
         uses: actions/checkout@v4
- 
+  
       - name: ⚡ Checkout kernel's sourcecode and clone submodules
         run: |
           git clone --depth=1 https://github.com/Evolution-x-devices/kernel_xiaomi_sm6250/ kernel_xiaomi_sm6250 -b vic
 
-      - name: Pin KernelSU-Next to v3.4.2
+      - name: 🔧 Clone KernelSU-Next (SUSFS fork) and apply SUSFS patch
         run: |
           cd kernel_xiaomi_sm6250
           rm -rf KernelSU-Next
-          git clone --depth=1 --branch v3.4.2 https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
+          git clone --depth=1 --branch sixteen-ksun-susfs https://github.com/GuitarHeroStyles/KernelSU-Next.git KernelSU-Next
+          # Download SUSFS v2.4.0 patch for 4.14
+          curl -fsSL --max-time 120 \
+            "https://raw.githubusercontent.com/JackA1ltman/NonGKI_Kernel_Build_2nd/bbe032eb06c50d24a9207bf2ece5e25cf2460bd0/Patches/Patch/susfs_patch_to_4.14.patch" \
+            -o /tmp/susfs_patch_to_4.14.patch
+          # Apply SUSFS patch BEFORE linking KSU (so susfs.c, susfs.h, etc. exist)
+          patch -p1 --fuzz=3 < /tmp/susfs_patch_to_4.14.patch
 
-      - name: Patch kernelsu.config
+      - name: 🔗 Link KernelSU-Next into kernel tree
         run: |
-          sed -i '/CONFIG_KSU_SUSFS/d' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_KPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_KRETPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KRETPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_HAVE_KPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          grep -q '^CONFIG_HAVE_KRETPROBES=y' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KRETPROBES=y' >> kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
-          sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Kurayami"/' kernel_xiaomi_sm6250/arch/arm64/configs/vendor/kernelsu.config
+          cd kernel_xiaomi_sm6250
+          ln -sf ../KernelSU-Next/kernel drivers/kernelsu
+          grep -q "kernelsu" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
+          grep -q 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig || sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+
+      - name: 🛠️ Patch kernelsu.config
+        run: |
+          cd kernel_xiaomi_sm6250
+          # Ensure KPROBES for kprobes hook fallback (not used on 4.14 but kept for compat)
+          grep -q '^CONFIG_KPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KRETPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KRETPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_HAVE_KPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_HAVE_KRETPROBES=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_HAVE_KRETPROBES=y' >> arch/arm64/configs/vendor/kernelsu.config
+          # SUSFS flags (from JackA1ltman patch-susfs action)
+          grep -q '^CONFIG_KSU_SUSFS=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_SUS_PATH=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_PATH=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_SUS_MOUNT=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_MOUNT=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_SUS_KSTAT=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_KSTAT=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_SPOOF_UNAME=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SPOOF_UNAME=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_ENABLE_LOG=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_ENABLE_LOG=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_OPEN_REDIRECT=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_OPEN_REDIRECT=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_SUS_MAP=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_SUS_MAP=y' >> arch/arm64/configs/vendor/kernelsu.config
+          grep -q '^CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y' >> arch/arm64/configs/vendor/kernelsu.config
+          # Thread info in task (required by SUSFS)
+          grep -q '^CONFIG_THREAD_INFO_IN_TASK=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_THREAD_INFO_IN_TASK=y' >> arch/arm64/configs/vendor/kernelsu.config
+          # Manual hooks
+          grep -q '^CONFIG_KSU_MANUAL_HOOK=y' arch/arm64/configs/vendor/kernelsu.config || echo 'CONFIG_KSU_MANUAL_HOOK=y' >> arch/arm64/configs/vendor/kernelsu.config
+          # Local version - ASCII only
+          sed -i 's/CONFIG_LOCALVERSION=".*"/CONFIG_LOCALVERSION="-Kurayami"/' arch/arm64/configs/vendor/kernelsu.config
 
       - name: 📅 Export date of build
         run: |
@@ -68,8 +99,9 @@ jobs:
         with:
           max-size: 7G
 
-      - name: 🛠️ Build the kramel
+      - name: 🛠️ Build the kernel
         run: |
+          cd kernel_xiaomi_sm6250
           ./build.sh miatoll
 
       - name: 🚀 Copy the compiled kernel to AnyKernel3 then create the zip

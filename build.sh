@@ -26,7 +26,7 @@ echo "CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE=y" >> arch/arm64/configs/vendor/xiao
 make O=out ARCH=arm64 vendor/xiaomi/miatoll_defconfig vendor/kernelsu.config
 yes "" | make O=out ARCH=arm64 olddefconfig
 
-# Build kernel
+# Build kernel - keep version compatible with existing spoofed manager (33355 ~ v3.4.2)
 make -j$(nproc --all) O=out \
     ARCH=arm64 \
     CC="ccache clang" \
