@@ -1,14 +1,30 @@
 #!/bin/bash
 set -euo pipefail
 
-# Add manual hook to kernel/reboot.c for CONFIG_KSU_MANUAL_HOOK
-# This is checked by Kbuild: grep -q "ksu_handle_sys_reboot" kernel/reboot.c
+# Add manual hooks to kernel/reboot.c for CONFIG_KSU_MANUAL_HOOK
+# Kbuild checks: grep -q "ksu_handle_sys_reboot" kernel/reboot.c
 
 python3 << 'PYEOF'
 with open('kernel/reboot.c', 'r') as f:
     content = f.read()
 
-# Forward-declare the function inline - no fragile include path needed.
+# 1) Add no-op stub for ksu_handle_devpts.
+# KernelSU-Next handles devpts via LSM hooks (no ksu_devpts_sid in this fork),
+# but the kernel source's legacy CONFIG_KSU hooks in fs/devpts/inode.c and
+# drivers/tty/pty.c still reference this symbol. No-op matches fork behaviour.
+stub = '''
+
+#ifdef CONFIG_KSU
+/* ponytail: legacy KSU devpts hook - fork uses LSM, so this is a no-op. */
+struct inode;
+int ksu_handle_devpts(struct inode *inode) { return 0; }
+#endif
+'''
+
+if 'int ksu_handle_devpts(' not in content:
+    content = content.rstrip() + '\n' + stub
+
+# 2) Add the sys_reboot manual hook after mutex_lock(&reboot_mutex);
 hook_code = '''
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
@@ -38,5 +54,5 @@ if new_content == content:
 with open('kernel/reboot.c', 'w') as f:
     f.write(new_content)
 
-print("Manual hook added to kernel/reboot.c")
+print("Manual hooks added to kernel/reboot.c")
 PYEOF
