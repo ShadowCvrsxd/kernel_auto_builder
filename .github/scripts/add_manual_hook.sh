@@ -1,8 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 
-cd kernel_xiaomi_sm6250
-
 # Add manual hook to kernel/reboot.c for CONFIG_KSU_MANUAL_HOOK
 # This is checked by Kbuild: grep -q "ksu_handle_sys_reboot" kernel/reboot.c
 
