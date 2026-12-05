@@ -47,9 +47,9 @@ jobs:
 
       - name: 🔧 Add manual hook to kernel/reboot.c (required for CONFIG_KSU_MANUAL_HOOK)
         run: |
+          cp /__w/kernel_auto_builder/kernel_auto_builder/.github/scripts/add_manual_hook.sh kernel_xiaomi_sm6250/
           cd kernel_xiaomi_sm6250
-          echo "LS0tIGEva2VybmVsL3JlYm9vdC5jCisrKyBiL2tlcm5lbC9yZWJvb3QuYwpAQCAtMTkwLDYgKzE5MCwxNyBAQCBTWVNDQUxfREVGSU5FNChyZWJvb3QsIGludCwgbWFnaWMxLCBpbnQsIG1hZ2ljMiwgdW5zaWduZWQgaW50LCBjbWQsCisJbXV0ZXhfbG9jaygmcmVib290X211dGV4KTsKKworI2lmZGVmIENPTkZJR19LU1VfTUFOVUFMX0hPT0sKKwleeworCWJpZCB2b2lkIF9fIHVzZXIgKiprYXJnID0gKHZvaWQgX191c2VyICopKmFyZzsKKwlpdCBpbnQgcmV0ID0ga3N1X2hhbmRsZV9zeXNfcmVib290KG1hZ2ljMSwgbWFnaWMyLCBjbWQsIGthcmcpOworCWlmIChyZXQgIT0gLUVOT0VORDIpIHsKKwkJbXV0ZXhfdW5sb2NrKCZyZWJvb3RfbXV0ZXgpOworCQlyZXR1cm4gcmV0OworCX0KKwl9CiAjZW5kaWYKKworCXN3aXRjaCAoY21kKSB7Cg==" | base64 -d > /tmp/manual_hook.patch
-          patch -p1 < /tmp/manual_hook.patch
+          bash add_manual_hook.sh
 
       - name: 🔗 Link KernelSU-Next into kernel tree
         run: |
