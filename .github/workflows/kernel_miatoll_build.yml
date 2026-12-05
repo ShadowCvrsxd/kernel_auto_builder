@@ -48,8 +48,7 @@ jobs:
       - name: 🔧 Add manual hook to kernel/reboot.c (required for CONFIG_KSU_MANUAL_HOOK)
         run: |
           cd kernel_xiaomi_sm6250
-          # Write patch file using printf to avoid heredoc issues
-          printf "%s\n" "--- a/kernel/reboot.c" "+++ b/kernel/reboot.c" "@@ -190,6 +190,17 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd," "	mutex_lock(&reboot_mutex);" "" "#ifdef CONFIG_KSU_MANUAL_HOOK" "	{" "		void __user **karg = (void __user **)&arg;" "		int ret = ksu_handle_sys_reboot(magic1, magic2, cmd, karg);" "		if (ret != -ENOENT) {" "			mutex_unlock(&reboot_mutex);" "			return ret;" "		}" "	}" "#endif" "" "	switch (cmd) {" > /tmp/manual_hook.patch
+          printf '%s\n' '--- a/kernel/reboot.c' '+++ b/kernel/reboot.c' '@@ -190,6 +190,17 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,' '	mutex_lock(&reboot_mutex);' '' '#ifdef CONFIG_KSU_MANUAL_HOOK' '	{' '		void __user **karg = (void __user **)&arg;' '		int ret = ksu_handle_sys_reboot(magic1, magic2, cmd, karg);' '		if (ret != -ENOENT) {' '			mutex_unlock(&reboot_mutex);' '			return ret;' '		}' '	}' '#endif' '' '	switch (cmd) {' > /tmp/manual_hook.patch
           patch -p1 < /tmp/manual_hook.patch
 
       - name: 🔗 Link KernelSU-Next into kernel tree
