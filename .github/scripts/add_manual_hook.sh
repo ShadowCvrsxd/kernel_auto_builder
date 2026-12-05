@@ -8,6 +8,16 @@ python3 << 'PYEOF'
 with open('kernel/reboot.c', 'r') as f:
     content = f.read()
 
+# First, add the include if not present
+if '#include "supercall/supercall.h"' not in content:
+    # Add after the existing includes
+    import re
+    content = re.sub(
+        r'(#include <linux/reboot\.h>)',
+        r'\1\n#include "supercall/supercall.h"',
+        content
+    )
+
 hook_code = '''
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
