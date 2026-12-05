@@ -26,6 +26,10 @@ jobs:
         run: |
           git clone --depth=1 https://github.com/Evolution-x-devices/kernel_xiaomi_sm6250/ kernel_xiaomi_sm6250 -b vic
 
+      - name: 📦 Install curl (for patch download)
+        run: |
+          apt-get update && apt-get install -y curl
+
       - name: 🔧 Clone KernelSU-Next (SUSFS fork) and apply SUSFS patch
         run: |
           cd kernel_xiaomi_sm6250
