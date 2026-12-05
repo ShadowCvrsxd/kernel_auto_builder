@@ -103,8 +103,10 @@ jobs:
         with:
           max-size: 7G
 
-      - name: 🛠️ Build the kernel
+      - name: 🛠️ Copy build script and build the kernel
         run: |
+          # build.sh is in the builder repo root, copy to kernel tree
+          cp /__w/kernel_auto_builder/kernel_auto_builder/build.sh kernel_xiaomi_sm6250/build.sh
           cd kernel_xiaomi_sm6250
           ./build.sh miatoll
 
